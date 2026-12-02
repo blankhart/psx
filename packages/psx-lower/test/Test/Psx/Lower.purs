@@ -174,6 +174,9 @@ css = do
     cases =
       [ { css: ".a { x: 1 }", expect: "@scope ([data-psx=\"M\"]) {\n  .a, :scope:is(.a) { x: 1 }\n}\n" }
       , { css: ".a::before, :scope > b { x: 1 }", expect: "@scope ([data-psx=\"M\"]) {\n  .a::before, :scope > b, :scope:is(.a)::before { x: 1 }\n}\n" }
+      , { css: ".a b { x: 1 }", expect: "@scope ([data-psx=\"M\"]) {\n  .a b, :scope:is(.a b), :scope:is(.a) b { x: 1 }\n}\n" }
+      , { css: ".a > i:hover, * + [t~=\"x y\"] :nth-child(2n + 1)::after { x: 1 }", expect: "@scope ([data-psx=\"M\"]) {\n  .a > i:hover, * + [t~=\"x y\"] :nth-child(2n + 1)::after, :scope:is(.a > i:hover), :scope:is(.a) > i:hover, :scope:is(* + [t~=\"x y\"] :nth-child(2n + 1))::after, :scope + [t~=\"x y\"] :nth-child(2n + 1)::after, :scope:is(* + [t~=\"x y\"]) :nth-child(2n + 1)::after { x: 1 }\n}\n" }
+      , { css: "a  b  c { x: 1 }", expect: "@scope ([data-psx=\"M\"]) {\n  a  b  c, :scope:is(a  b  c), :scope:is(a)  b  c, :scope:is(a  b)  c { x: 1 }\n}\n" }
       , { css: "a:is(.x, .y):after { x: 1 }", expect: "@scope ([data-psx=\"M\"]) {\n  a:is(.x, .y):after, :scope:is(a:is(.x, .y)):after { x: 1 }\n}\n" }
       , { css: "\n    @media (min-width: 1px) {\n      p { x: 1 }\n    }\n  ", expect: "@scope ([data-psx=\"M\"]) {\n  @media (min-width: 1px) {\n    p, :scope:is(p) { x: 1 }\n  }\n}\n" }
       , { css: "@import \"a.css\";\n@keyframes k { to { x: 1 } }\n[title=\"a,b\"] { x: 1 }", expect: "@import \"a.css\";\n@keyframes k { to { x: 1 } }\n@scope ([data-psx=\"M\"]) {\n  [title=\"a,b\"], :scope:is([title=\"a,b\"]) { x: 1 }\n}\n" }

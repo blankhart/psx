@@ -8,7 +8,7 @@
 @scope ([data-psx="App.Card"]) {
   /* Scoped to each template's top-level elements. */
   .card, .badge, :scope:is(.card), :scope:is(.badge) { padding: 1rem; }
-  .card h2::before, :scope:is(.card h2)::before { content: "# "; }
+  .card h2::before, :scope:is(.card h2)::before, :scope:is(.card) h2::before { content: "# "; }
   :scope > h2 { margin-top: 0; }
 
   @media (min-width: 40rem) {

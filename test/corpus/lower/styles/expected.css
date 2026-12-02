@@ -5,7 +5,7 @@
 }
 
 @scope ([data-psx="App.Styles-2"]) {
-  .list > li:first-child, :scope:is(.list > li:first-child) { font-weight: bold; }
+  .list > li:first-child, :scope:is(.list > li:first-child), :scope:is(.list) > li:first-child { font-weight: bold; }
 }
 
 @scope ([data-psx="App.Styles-3"]) {

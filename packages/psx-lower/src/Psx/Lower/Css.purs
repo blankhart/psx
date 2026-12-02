@@ -6,7 +6,8 @@
 -- | descendants of the scoping root, so `.counter { ... }` would miss the
 -- | `<section class="counter">` the style belongs to. Each such selector `S`
 -- | is therefore also written as `:scope:is(S)`, which matches the root
--- | itself when `S` does. At-rules that cannot be scoped (`@keyframes`,
+-- | itself when `S` does, and, for each ancestor compound `A` of `S = A R`,
+-- | as `:scope:is(A) R`, which matches inside a root that `A` matches. At-rules that cannot be scoped (`@keyframes`,
 -- | `@font-face`, `@import` and the like) are moved in front of the
 -- | `@scope` block unchanged.
 -- |
@@ -256,24 +257,54 @@ rewriteSelectors prelude = do
   let
     trimmed = trimEnd prelude
     trailing = SCU.drop (SCU.length trimmed) prelude
-    extra = Array.mapMaybe atRoot (map String.trim (splitTopLevel trimmed))
+    extra = Array.concatMap atRoot (map String.trim (splitTopLevel trimmed))
   if Array.null extra then prelude
   else trimmed <> foldMap (", " <> _) extra <> trailing
 
--- | The selector, as one that matches the scoping root itself, unless it
--- | already mentions the root or is relative.
-atRoot :: String -> Maybe String
+-- | The selector, as ones that match with the scoping root standing for one
+-- | of its compounds, unless it already mentions the root or is relative.
+-- | The root is first the subject (`:scope:is(A B)`), then each ancestor
+-- | compound in turn (`:scope:is(A) B`), so `.box p` reaches a `p` inside a
+-- | root of class `box`.
+atRoot :: String -> Array String
 atRoot s
-  | s == "" = Nothing
-  | String.contains (String.Pattern ":scope") s || String.contains (String.Pattern "&") s = Nothing
-  | Array.elem (SCU.take 1 s) [ ">", "+", "~" ] = Nothing
+  | s == "" = []
+  | String.contains (String.Pattern ":scope") s || String.contains (String.Pattern "&") s = []
+  | Array.elem (SCU.take 1 s) [ ">", "+", "~" ] = []
   | otherwise = do
       let
         { base, pseudo } = splitPseudoElement s
         base' = String.trim base
-      Just
-        if base' == "" || base' == "*" then ":scope" <> pseudo
-        else ":scope:is(" <> base' <> ")" <> pseudo
+        subject = rooted base' <> pseudo
+        ancestor i = rooted (SCU.take i base') <> SCU.drop i base' <> pseudo
+      Array.cons subject (map ancestor (compoundEnds base'))
+  where
+  rooted sel
+    | sel == "" || sel == "*" = ":scope"
+    | otherwise = ":scope:is(" <> sel <> ")"
+
+-- | The offsets at which each compound but the last ends: where a combinator
+-- | (whitespace, `>`, `+` or `~`) outside brackets and strings begins.
+compoundEnds :: String -> Array Int
+compoundEnds s = go 0 0 false []
+  where
+  len = SCU.length s
+  isCombinator c = isSpace c || c == '>' || c == '+' || c == '~'
+  go depth i inCombinator acc
+    | i >= len = acc
+    | otherwise = case SCU.charAt i s of
+        Just c
+          | c == '\\' -> go depth (i + 2) false acc
+          | c == '(' || c == '[' -> go (depth + 1) (i + 1) false acc
+          | c == ')' || c == ']' -> go (max 0 (depth - 1)) (i + 1) false acc
+          | c == '"' || c == '\'' -> go depth (skipString c (i + 1)) false acc
+          | depth == 0 && isCombinator c ->
+              go depth (i + 1) true (if inCombinator || i == 0 then acc else Array.snoc acc i)
+        _ -> go depth (i + 1) false acc
+  skipString q i = case SCU.charAt i s of
+    Nothing -> len
+    Just '\\' -> skipString q (i + 2)
+    Just c -> if c == q then i + 1 else skipString q (i + 1)
 
 -- | A selector and its trailing pseudo-element, which `:is()` cannot hold.
 splitPseudoElement :: String -> { base :: String, pseudo :: String }
